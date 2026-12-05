@@ -1,8 +1,7 @@
-// ⚠️ 2026-11-26 起本机改用 Umbriel（`../umbriel/config.toml`），这份 niri 配置
-//    不再由 Home Manager 部署、也不再被 niri 读取；保留它是因为
-//    `~/niri-config/config.kdl` 还软链到这里，也是回滚时的参考。
-//    要让 niri 重新生效：在 `modules/desktop.nix` 恢复 `programs.niri.enable`，
-//    并在 `home/cloudygirl/desktop.nix` 重新映射 `niri/config.kdl`。
+// 2026-11-26 起本机的默认合成器是 Umbriel（`../umbriel/config.toml`），
+// 但 niri 仍然保留为**并行会话**：登录界面可以在 Niri / Umbriel / Plasma 之间选。
+// 这份文件由 `home/cloudygirl/desktop.nix` 部署，选 Niri 时生效；
+// `~/niri-config/config.kdl` 也软链到这里。
 
 spawn-at-startup "fcitx5"
 spawn-at-startup "systemctl" "--user" "import-environment" "DISPLAY" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE" "NIRI_SOCKET"

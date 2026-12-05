@@ -101,7 +101,7 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 | `apps/nixos/nixpkgs-overrides.nix` | 对上游包的最小 overlay 修补（pyopenjtalk-plus 测试、calibre 的 speechd 安装检查），每条都写了原因与回退条件 |
 | `apps/home/chrome.nix` | Chrome 固定走 Clash 混合端口（含视频解码参数） |
 | `apps/home/chatgpt-proxy.nix` | ChatGPT 的第二个（代理）启动入口，见下节 |
-| `apps/home/element.nix` | Element Desktop 的 wrapper：补 `--password-store=gnome-libsecret`（否则 Niri 下白屏）+ 固定走 Clash 代理，见下节 |
+| `apps/home/sable.nix` | Sable（Matrix 客户端，Element 的平替）包装 `flake.nix` 的 `sable` 输入，补 Clash 代理参数，见「Sable」一节 |
 
 `apps/nixos/` 是 NixOS 模块，`apps/home/` 是 Home Manager 模块，两边不能互相导入。
 
@@ -184,6 +184,7 @@ nix eval --json .#nixosConfigurations.nixos.config.environment.systemPackages \
 | `elisa`、`qalculate-qt`、`bitwarden-cli` | 从未启动或 3.5 个月未用 |
 | `assets/login-bg.jpg` | SDDM 时代的登录背景，改用 greetd + noctalia-greeter 后无引用 |
 | `sioyek` + `modules/sioyek-fix.nix`（2026-11-01） | 本机 PRIME offload + NVIDIA 环境下 Qt6/QtQuick 的 GL 上下文反复创建失败（`QOpenGLWidget: Failed to create context` / `QEGLPlatformContext: Failed to create context: 3009`），窗口能创建但从不提交缓冲区；xcb/wayland 两种后端只能交替幸存，无法长期保持。PDF 默认改为 Okular（`kdePackages.okular`），次选 calibre-ebook-viewer |
+| `element-desktop` + `apps/home/element.nix`（2026-12-03） | 由 **Sable** 取代（见「Sable」一节）。Element 在本机要两个补丁才能用：Electron `safeStorage` 按 `XDG_CURRENT_DESKTOP` 猜后端导致「System unsupported」白屏（要 `--password-store=gnome-libsecret`），以及 matrix.org 直连不通（要 `--proxy-server`）。Sable 的 E2EE 状态在 WASM/IndexedDB 里、不走 safeStorage，所以只剩代理这一个 wrapper。原理留档：safeStorage 只认 `*KDE*`→kwallet / `*GNOME*`→gnome-libsecret，其余退化 `basic_text`；**不要**为此改全局 `XDG_CURRENT_DESKTOP=GNOME`，也别点「Use weaker encryption」 |
 
 NixOS 模块与 Home Manager 模块使用不同的选项空间，不要互相直接导入。外部 flake 输入通过 `home/cloudygirl/default.nix` 的 `home-manager.extraSpecialArgs` 传给用户模块，避免依赖外层函数的隐式作用域。
 
@@ -205,56 +206,76 @@ NixOS 模块与 Home Manager 模块使用不同的选项空间，不要互相直
 
 代理入口刻意不声明 `MimeType`，否则会和 `chatgpt.desktop` 抢 `mime.nix` 里的 http/https/codex 默认处理程序。
 
-## Element Desktop 的两个修补（2026-11-26）
+## Sable：Element 的平替（2026-12-03）
 
-`element-desktop` 在 `apps/home/element.nix` 里被 `symlinkJoin` 包了一层，追加两组参数：
-`--password-store=gnome-libsecret` 和 Clash 代理（`--proxy-server` + `*_proxy` 环境变量）。
+[Sable](https://sable.moe/) 是 Matrix 客户端，Web 端用 matrix-rust-sdk 编译成 WASM（不是
+matrix-js-sdk + Electron 主进程），桌面端是 Electron 45 外壳套那份 web 构建。装它就是为了
+摆脱 Element 在本机的两组补丁。
 
-### ① 白屏 = keyring，不是显卡
+来源是**上游自带的打包 flake**，不是 nixpkgs：
 
-Electron 的 `safeStorage` 只按 `XDG_CURRENT_DESKTOP` 猜后端（`*KDE*`→kwallet，
-`*GNOME*`→gnome-libsecret，其余一律退化到 `basic_text`），而 Umbriel 的
-`XDG_CURRENT_DESKTOP=umbriel`（niri 时代是 `niri`）落到「其余」分支，于是即使
-gnome-keyring 已占着 `org.freedesktop.secrets` 也不会被用，Element 只弹「System unsupported」模态框，
-看起来就是白屏（登录页其实已经渲染好，被模态框盖住）。
+```nix
+# flake.nix，刻意不写 follows，理由见文件内注释
+sable.url = "git+https://git.sable.moe/SableClient/sable-next?ref=main";
+```
 
-排错要点，别走回头路：
+它输出 `sable`（静态 web 构建，`conf` 参数可覆盖 `config.json`）、`sable-unwrapped`、
+`sable-desktop`、`sable-wasm-bindgen-cli`。本仓库装 `sable-desktop`，由
+`apps/home/sable.nix` 从 `specialArgs` 拿到输入再包一层。
 
-- 不是显卡/PRIME offload/Wayland 问题。`--ozone-platform=wayland' is not compatible with Vulkan`
-  只是日志噪音，加 `--disable-gpu` 没用。
-- **不要**为了这个改全局 `XDG_CURRENT_DESKTOP=GNOME`，会连带影响所有 GTK/Qt 应用。
-- **不要**点对话框里的「Use weaker encryption」，token 会以 `basic_text` 落盘。
-- 诊断命令：`element-desktop --enable-logging=stderr 2>&1 | grep -i safeStorage`，
-  正常时应当**没有**输出；再确认后端用 `busctl --user list | grep secrets`（应为 gnome-keyring）。
-  会看到一次 `Starting safeStorage migration to gnome_libsecret` + `Relaunching app...`，属正常。
-- 复查实例时用 `--user-data-dir=/tmp/el-test-N` 另开一个，避免单实例锁干扰。
-- 刚 `pkill` 完立刻重启可能撞上 `GPU process launch failed: error_code=1002` /
-  `GPU process isn't usable. Goodbye.`，等 2~3 秒再启就没事，不是配置问题。
+三条约束，改之前先看：
 
-### ② 必须走代理
+1. **不能 `inputs.nixpkgs.follows = "nixpkgs"`**：上游包装要用 `pnpm_12` / `electron_45`，
+   本机锁定的 nixpkgs 里还没有这两个属性（`nodejs_26` 有、`pnpm_10`/`electron_44` 才对），
+   跟随会让整个 flake 求值直接失败。它自带 nixpkgs 输入，`flake.lock` 里是独立节点
+   `sable/nixpkgs`，升级只动那一个节点。
+2. **不需要 `--password-store=gnome-libsecret`**：Element 的白屏是 Electron `safeStorage`
+   按 `XDG_CURRENT_DESKTOP` 猜后端导致的；Sable 的 E2EE 密钥和加密状态在 WASM 存储
+   （IndexedDB）里，根本不碰 `safeStorage`。别再照搬 element.nix 那套。
+3. **代理必须显式给**：Chromium/Electron 网络栈不读 `http_proxy`/`all_proxy`，只有
+   `--proxy-server` 生效；本机 matrix.org 直连不通（症状与 Element 相同：
+   `Invalid /versions response`）。TUN 开了也照样要这个 flag（Element/Chrome 都是这么处理的）。
+   代价是 WebRTC 通话也走代理；只要通话就删掉 `sable.nix` 里两行 `--add-flags`。
 
-`matrix-client.matrix.org` 直连超时（Element 里的表现是 `Invalid /versions response`），
-走 Clash 混合端口 200/0.3s。所以这里**只保留一个固定走代理的入口**，没做像 ChatGPT 那样的
-「直连 + 代理」双条目：Element 也是单实例应用，两条目得配一套停旧实例再重启的逻辑，
-而直连条目在本机根本用不了。要直连就把 `element.nix` 里的 `--proxy-server` 和 `--set *_proxy` 去掉。
+包本身的 meta：`mainProgram = sable`，desktop 条目 `moe.sable.client.desktop`。
+上游发布还有 `-web.tar.gz`（自托管用）和 nightly 通道，本仓库都还没接。
 
-验证是否真的走了代理：启动后 `ss -tnp | grep 7897` 应能看到 Element 的连接。
+## 桌面合成器：niri 与 Umbriel 并存（2026-11-26）
 
-## 桌面合成器：Umbriel 取代 niri（2026-11-26）
+新增 [Umbriel](https://docs.noctalia.dev/umbriel/)（noctalia-dev 的 wlroots + SceneFX
+合成器）做主桌面，**niri 保留为并行会话**：登录界面（greetd + noctalia-greeter）
+列出 `Niri` / `Umbriel` / `Plasma (Wayland)` 三项，默认进 Umbriel。
+Umbriel 的配置抄自 `github:Lhcfl/nixos-cfg` 的 Umbriel 部分，但**没有引入它的
+`tessera` 声明式合成器模块**：本机仍是手写配置文件 + Home Manager 映射。
 
-主桌面从 niri 换成了 [Umbriel](https://docs.noctalia.dev/umbriel/)（noctalia-dev 的
-wlroots + SceneFX 合成器）。配置抄自 `github:Lhcfl/nixos-cfg` 的 Umbriel 部分，
-但**没有引入它的 `tessera` 声明式合成器模块**：本机仍是手写配置文件 + Home Manager
-映射，和 niri 时代一致。
+两个合成器各有一份配置、互不影响：
+
+| 会话 | 配置 | 供 XWayland 的包 |
+| --- | --- | --- |
+| Umbriel（默认） | `home/cloudygirl/config/umbriel/config.toml`（TOML） | 自带 Xwayland（`general.xwayland`） |
+| niri | `home/cloudygirl/config/niri/config.kdl`（KDL） | `xwayland-satellite`（`home/cloudygirl/packages.nix`） |
 
 | 位置 | 变化 |
 | --- | --- |
-| `modules/desktop.nix` | `programs.niri.enable` → `programs.umbriel.enable`（该模块自带 umbriel、`xdg-desktop-portal-umbriel`、wayland-session 条目与 `umbriel.service`）；`defaultSession` 与 greeter 的 `session.default` 都改成 `umbriel`（greeter 按 `.desktop` 的 Name 字段**大小写不敏感**匹配，`niri`/`Niri` 时代已验证）；关机超时从 `niri.service` 挪到 `umbriel.service` |
-| `home/cloudygirl/config/umbriel/config.toml` | 新的合成器配置（TOML），逐项由原来的 `config/niri/config.kdl` 翻译 |
-| `home/cloudygirl/desktop.nix` | 部署 `umbriel/config.toml`；Noctalia 模板 `builtin_ids` 从 `niri` 换成 `umbriel`；激活时预先 `touch ~/.config/umbriel/noctalia.toml` |
-| `home/cloudygirl/mime.nix` | `niri-mimeapps.list` → `umbriel-mimeapps.list`（Umbriel 设 `XDG_CURRENT_DESKTOP=umbriel`） |
-| `home/cloudygirl/packages.nix` | 去掉 `xwayland-satellite`：Umbriel 自带 Xwayland（`general.xwayland`） |
-| `config/noctalia/noctalia-base-settings-v4.json` | `customLaunchPrefix` / `launch_apps_custom_command` 改为 `umbriel msg spawn ...`，模板 id 换成 `umbriel` |
+| `modules/desktop.nix` | `programs.umbriel.enable = true`（该模块自带 umbriel、`xdg-desktop-portal-umbriel`、wayland-session 条目与 `umbriel.service`）与 `programs.niri.enable = true` 并存；`defaultSession` 与 greeter 的 `session.default` 都是 `umbriel`（greeter 按 `.desktop` 的 Name 字段**大小写不敏感**匹配，`niri`/`Niri` 已验证）；两个合成器的 `TimeoutStopSec` 都设 10s；greeter 的 `output.scales` 修成 `eDP-2:1.25` |
+| `home/cloudygirl/config/umbriel/config.toml` | 新的合成器配置，逐项由 `config/niri/config.kdl` 翻译（见下节不对等项） |
+| `home/cloudygirl/desktop.nix` | 同时部署两份配置与各自的 `noctalia.toml` / `noctalia.kdl` 占位；Noctalia 模板 `builtin_ids` 为 `[ "helix" "niri" "umbriel" ]`，换配色时两份配色文件一起更新 |
+| `home/cloudygirl/mime.nix` | `niri-mimeapps.list` 与 `umbriel-mimeapps.list` 两份都生成（两个会话的 `XDG_CURRENT_DESKTOP` 各自读自己的） |
+| `home/cloudygirl/packages.nix` | 保留 `xwayland-satellite`（niri 要用），Umbriel 不用也不冲突 |
+| `config/noctalia/noctalia-base-settings-v4.json` | `customLaunchPrefix` / `launch_apps_custom_command` 改为 `umbriel msg spawn ...`（在 niri 会话里也照样能启动应用，因为这是按当前会话前缀走的 msg 命令）；模板 id 同时启用 `niri` 与 `umbriel` |
+
+### Umbriel 侧看得见的三项（niri 没有）
+
+- **服务端标题栏**：`[appearance.title_bar] mode = "negotiated"`——只给协商了
+  server-side decorations 的 Wayland 窗口画，Chromium/Electron 自绘标题栏的不会双栏。
+  想要更统一改 `"on"`，要强制改 `"forced"`。
+- **边框光效**：`[include] files` 里加
+  `/run/current-system/sw/share/umbriel/effects/border/pulse/effect.toml`，再
+  `[effects] border = "pulse"`。预设自带 `padding = 24`，那是给光晕留的透明空间，
+  所以窗口间距会明显变大；嫌散就自己定义 preset、把 padding 调小。
+  `Mod+Shift+E`（`effect-border-toggle`）可以临时关掉。
+- **拖拽弹片物理**：`[animation.windows_drag] physics = true`，窗口跟手但滞后，
+  被拉住时像弹性薄片，松手回弹。
 
 ### 翻译时踩到的几处不对等
 
@@ -278,12 +299,12 @@ wlroots + SceneFX 合成器）。配置抄自 `github:Lhcfl/nixos-cfg` 的 Umbri
   `systemd-run` scope）。不再需要 niri 里的 `systemctl --user import-environment`，
   `start-umbriel` 自己会把登录环境导入用户会话。
 
-### 回滚
+### 切回 niri 当默认
 
-`config/niri/config.kdl` 仍然留在仓库里（`~/niri-config/config.kdl` 软链指向它），
-但**不再被部署**。要回 niri：`modules/desktop.nix` 恢复 `programs.niri.enable`、把
-`defaultSession`/`session.default` 改回 `niri`，`home/cloudygirl/desktop.nix` 重新映射
-`niri/config.kdl` 并把 `builtin_ids` 里的 `umbriel` 换回 `niri`。
+两个会话都在系统里，只是默认项不同：把 `modules/desktop.nix` 的
+`services.displayManager.defaultSession` 和 greeter 的 `setting.default` 都改成
+`niri` 即可（`session.default` 匹配 Name 字段，大小写不敏感）。
+`~/niri-config/config.kdl` 仍软链到 `home/cloudygirl/config/niri/config.kdl`。
 
 ## 多 agent 工作台
 

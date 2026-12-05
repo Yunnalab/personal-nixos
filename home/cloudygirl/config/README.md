@@ -7,7 +7,7 @@
 | 源文件或目录 | 所属模块 | 部署位置 |
 | --- | --- | --- |
 | `umbriel/config.toml` | `home/cloudygirl/desktop.nix` | `~/.config/umbriel/config.toml` |
-| `niri/config.kdl` | 已不再部署（2026-11-26 换成 Umbriel） | — |
+| `niri/config.kdl` | `home/cloudygirl/desktop.nix` | `~/.config/niri/config.kdl`（niri 是并行会话，登录界面可选） |
 | `kitty/kitty.conf` | `home/cloudygirl/desktop.nix` | `~/.config/kitty/kitty.conf` |
 | `noctalia/noctalia-base-settings-v4.json` | `home/cloudygirl/desktop.nix` | `~/.config/noctalia/config.json` |
 | `swaylock/config` | `home/cloudygirl/desktop.nix` | `~/.config/swaylock/config` |

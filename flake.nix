@@ -13,13 +13,19 @@
     noctalia = {
       url = "github:noctalia-dev/noctalia/cachix";
     };
+
+    # Sable：Matrix 客户端（Element 的平替），上游自带打包 flake，见
+    # apps/home/sable.nix。刻意不写 inputs.nixpkgs.follows：它的包要用
+    # pnpm_12 / electron_45，本机锁定的 nixpkgs 里还没有这两个属性，
+    # 跟随会让求值直接失败。它自带 nixpkgs 输入，各版本互不影响。
+    sable.url = "git+https://git.sable.moe/SableClient/sable-next?ref=main";
   };
 
-  outputs = { self, nixpkgs, home-manager, noctalia, ... }:
+  outputs = { self, nixpkgs, home-manager, noctalia, sable, ... }:
     {
       nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        specialArgs = { inherit noctalia; };
+        specialArgs = { inherit noctalia sable; };
         modules = [
           home-manager.nixosModules.home-manager
           ./devices/nixos/configuration.nix

@@ -58,7 +58,7 @@ WEBKIT_DISABLE_DMABUF_RENDERER = "1"
 [appearance]
 prefer_no_csd = true # niri: prefer-no-csd
 border_width = 2     # niri: layout border width 2
-corner_radius = 10   # niri: window-rule geometry-corner-radius 10
+corner_radius = 12   # macOS 风：圆角略大（niri 时代是 10）
 drag_opacity = 0.75
 
 # 服务端标题栏（niri 只有 CSD，这一项是 Umbriel 新给的）。
@@ -73,8 +73,10 @@ mode = "negotiated"
 height = 28
 font = "sans 10"
 title_align = "left"
-button_position = "right"
-buttons = ["minimize", "maximize", "close"]
+# macOS 的窗口按钮在左上角：列表是「从标题往外」，最后一个贴边，所以写成
+# maximize, minimize, close → 视觉上从左到右是 关/最小化/最大化（红黄绿）。
+button_position = "left"
+buttons = ["maximize", "minimize", "close"]
 button_gap = 8
 
 [appearance.blur]
@@ -110,9 +112,10 @@ background = "#1a1a1aee"
 background_unfocused = "#141414cc"
 text = "#e8e8e8ff"
 text_unfocused = "#8a8a92ff"
-close = "#e05a5aff"
-maximize = "#ddaa77ff"
-minimize = "#7aa3ffff"
+# macOS 交通灯配色：#ff5f57 关、#febc2e 最小化、#28c840 最大化。
+close = "#ff5f57ff"
+minimize = "#febc2eff"
+maximize = "#28c840ff"
 
 [colors.overview]
 workspace_background = "#1a1a1aFF" # niri: overview backdrop-color
@@ -130,8 +133,11 @@ tap = true            # niri: touchpad tap
 natural_scroll = true # niri: touchpad natural-scroll
 
 [input.focus]
-follows_mouse = "sloppy" # niri: focus-follows-mouse（sloppy = 指针移入才换焦点）
-hover_raises = true
+# 只用点击（含键盘快捷键）换焦点，鼠标在窗口上滑过不会抢焦点。
+# 可选值："off"（当前，需要点击）、"sloppy"（niri 时代的 focus-follows-mouse）、
+# "always"（每帧指针移动都重算焦点）。
+follows_mouse = "off"
+hover_raises = false # follows_mouse 为 off 时本身不生效，写死避免以后误以为要悬停提窗
 
 [input.cursor]
 size = 24               # niri: cursor xcursor-size 24
@@ -150,8 +156,20 @@ back_and_forth = true # niri: workspace-auto-back-and-forth
 
 # ── layout ──
 [layout]
-gap = 3 # niri: layout gaps 3
+# macOS 风格 = 不做平铺：stacking 里所有窗口都是自由浮动的，可以重叠、任意拖动、
+# 拖边框缩放，新窗口按应用自己请求的尺寸居中打开（超出屏幕会自动缩到放得下）。
+# 其余三种模式：scrolling（niri 那种横向滚动列）、dwindle、master。
+# 想回平铺只改这一行。
+mode = "stacking"
+gap = 3 # niri: layout gaps 3（stacking 下基本不起作用，留给 scrolling 模式）
 extent_presets = [0.33, 0.49, 0.65, 0.98]
+# 应用自己的最大化按钮（标题栏绿色那个）按 macOS 的「zoom」处理：铺满可用区域、
+# 去掉间隙和边框，而不是变成平铺列。
+client_maximize = "edges"
+
+[layout.stacking]
+# 关掉拖到边缘时弹的「半屏/四角」投放预览，macOS 没有这个交互。
+drop_zones = false
 
 [layout.scrolling]
 default_extent_fraction = 0.49 # niri: default-column-width { proportion 0.49 }
@@ -294,27 +312,37 @@ action = "overview-open"
 
 # 窗口与会话
 "Mod+Q" = { action = "window-close", repeat = false }
+"Mod+W" = { action = "window-close", repeat = false }   # macOS Cmd+W
 "Alt+F4" = { action = "window-close", repeat = false }
 # session-quit 需要再按一次确认（niri 的 quit 是立即退出）；这里保留这道保护。
 "Mod+Delete" = { action = "session-quit", allow_when_inhibited = true, repeat = false }
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
-"Mod+Shift+F" = { action = "window-toggle-floating", repeat = false }
-"Mod+G" = { action = "column-toggle-tabbed", repeat = false }
 "Shift+F11" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+Ctrl+F" = { action = "window-toggle-fullscreen", repeat = false } # macOS Ctrl+Cmd+F
+# 全屏 / 窗口最大化 / 后台：
+#   Mod+Ctrl+F、Shift+F11 → 全屏（占满整块屏，连面板也不躲）
+#   Mod+M                → 窗口最大化（铺满可用区域，面板和 dock 仍让位）
+#   Mod+N                → 最小化到后台（dock 上留小圆点）
 "Mod+M" = { action = "window-toggle-maximize", repeat = false }
-"Mod+C" = { action = "column-center" }
-"Mod+O" = { action = "overview-toggle", repeat = false }
+"Mod+N" = { action = "window-minimize", repeat = false }
+"Mod+Shift+N" = { action = "window-restore-minimized", repeat = false }
+"Mod+C" = { action = "window-center" }        # macOS 里点标题栏居中那种手感
+"Mod+O" = { action = "overview-toggle", repeat = false }  # 类似 Mission Control
+"Ctrl+Up" = { action = "overview-toggle", repeat = false }
+"F11" = { action = "workspace-toggle-show-desktop", repeat = false } # Show Desktop
+"Mod+Space" = { action = "spawn noctalia msg panel-toggle launcher", repeat = false } # Spotlight
 
 # 焦点与移动
 "Mod+Left" = "window-focus-left"
 "Mod+Right" = "window-focus-right"
 "Mod+Up" = "window-focus-up"
 "Mod+Down" = "window-focus-down"
-"Mod+Tab" = "workspace-focus-last" # niri: focus-workspace-previous
-"Mod+R" = "window-cycle-primary-extent" # niri: switch-preset-column-width
+"Mod+Tab" = "workspace-focus-last" # 上一个空间（niri: focus-workspace-previous）
+"Mod+R" = "window-cycle-primary-extent" # 仅在 scrolling 模式下有意义
+# macOS 的 Ctrl+←/→ 切空间
+"Ctrl+Left" = "workspace-previous"
+"Ctrl+Right" = "workspace-next"
 
-"Mod+Shift+Left" = "column-move-left"
-"Mod+Shift+Right" = "column-move-right"
 "Mod+Shift+Up" = "window-move-to-workspace-previous"
 "Mod+Shift+Down" = "window-move-to-workspace-next"
 
@@ -329,15 +357,15 @@ action = "overview-open"
 "Mod+8" = "workspace-switch 8"
 "Mod+9" = "workspace-switch 9"
 
-"Mod+Shift+1" = "column-move-to-workspace 1"
-"Mod+Shift+2" = "column-move-to-workspace 2"
-"Mod+Shift+3" = "column-move-to-workspace 3"
-"Mod+Shift+4" = "column-move-to-workspace 4"
-"Mod+Shift+5" = "column-move-to-workspace 5"
-"Mod+Shift+6" = "column-move-to-workspace 6"
-"Mod+Shift+7" = "column-move-to-workspace 7"
-"Mod+Shift+8" = "column-move-to-workspace 8"
-"Mod+Shift+9" = "column-move-to-workspace 9"
+"Mod+Shift+1" = "window-move-to-workspace 1"
+"Mod+Shift+2" = "window-move-to-workspace 2"
+"Mod+Shift+3" = "window-move-to-workspace 3"
+"Mod+Shift+4" = "window-move-to-workspace 4"
+"Mod+Shift+5" = "window-move-to-workspace 5"
+"Mod+Shift+6" = "window-move-to-workspace 6"
+"Mod+Shift+7" = "window-move-to-workspace 7"
+"Mod+Shift+8" = "window-move-to-workspace 8"
+"Mod+Shift+9" = "window-move-to-workspace 9"
 
 # 原 niri 的 `Mod+Shift+N { move-window-to-workspace 255; }`（扔到一个新的空工作区）
 # 在 Umbriel 里没有等价物：工作区是动态/固定清单，不存在“按编号按需新建”。

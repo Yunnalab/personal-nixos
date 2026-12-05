@@ -16,6 +16,5 @@
     mermaid-cli     # pi-markdown-preview 导出 PDF 时把 mermaid 图渲染为矢量图（否则降级为代码块）
     gh              # GitHub CLI：给 noctalia community-palettes 等仓库提 PR 用（gh pr create）
     universal-android-debloater # UAD-ng（Next Generation）：免 root 精简安卓设备自带应用，命令 uad-ng
-    # element-desktop 由 apps/home/element.nix 提供（带 --password-store 的 wrapper，见该文件）
   ]);
 }
