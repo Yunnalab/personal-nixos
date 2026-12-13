@@ -10,6 +10,7 @@
 {
   imports = [
     ./clash-verge.nix
+    ./nix-daemon-proxy.nix
     ./steam.nix
     ./docker.nix
     ./qq-fix.nix

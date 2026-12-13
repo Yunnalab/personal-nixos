@@ -95,6 +95,7 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 | --- | --- |
 | `apps/clash-proxy-data.nix` | 纯数据，不是模块；Clash 主机/端口/URL 的唯一定义处 |
 | `apps/nixos/clash-verge.nix` | Clash Verge Rev（serviceMode + TUN）、内核 capabilities、残留文件清理 |
+| `apps/nixos/nix-daemon-proxy.nix` | 给 nix-daemon 进程设 `http(s)_proxy`，让沙箱里的 FOD 构建（`nix-prefetch-git`、cargo vendor）能访问 GitHub；客户端 shell 的环境不生效，见「网络、端口与代理」 |
 | `apps/nixos/steam.nix` | Steam 启用、字体，以及把客户端流量钉到 Clash 的 `extraEnv` |
 | `apps/nixos/docker.nix` | Docker 服务、用户组、daemon 代理与每周 autoPrune |
 | `apps/nixos/qq-fix.nix`、`anki-fix.nix`、`kazumi-fix.nix` | 应用兼容性 wrapper 及安装，见「应用兼容性 wrapper」 |
@@ -159,6 +160,7 @@ nix eval --json .#nixosConfigurations.nixos.config.environment.systemPackages \
 - Clash Verge Rev 跑在 serviceMode + TUN 模式，本地混合端口 `7897`（HTTP 与 SOCKS5 共用），定义在 `apps/clash-proxy-data.nix`。
 - 走代理的消费者：Chrome（`apps/home/chrome.nix`）、Steam 客户端（`apps/nixos/steam.nix` 的 `extraEnv`，只覆盖客户端 TCP；游戏 UDP 靠 TUN）、Docker daemon（`apps/nixos/docker.nix`，注意它只认小写的 `http-proxy`/`https-proxy`，且 `no-proxy` 不能写 `::1`）、Fish 的 `proxy on/off` 函数、`chatgpt-proxy`。
 - 终端不读 KDE 系统代理，需要手动 `proxy on`。
+- **构建期的网络不认终端的代理**：FOD 构建里的 `nix-prefetch-git` 读的是 `nix-daemon` 进程自己的环境变量（`impureEnvVars`），不是调用 `nix` 那个 shell 的。实测在 `proxy on` 之后跑探针 drv，builder 里 `$http_proxy` 仍是空的。所以构建要联网时必须由 `apps/nixos/nix-daemon-proxy.nix` 给 daemon 设代理，而不是在终端开 `proxy on`。症状是 `nix-prefetch-git` 报 `Connection timed out after 300048 milliseconds`（sable 的 cargo 依赖曾因此整链失败）。
 - 防火墙：`22`（SSH，由 `security.hardening.allowedTCPPorts` 放行）与 `7681`（ttyd 网页终端，写在 `devices/nixos/configuration.nix`）。ttyd 只装了命令，**没有**对应的 systemd 服务，需要时自己跑 `ttyd -p 7681 <命令>`。
 - `services.openssh.settings` 分两处写：`networking.nix` 负责 `PasswordAuthentication`，`security/hardening.nix` 负责其余加固项，两边合并生效。
 
