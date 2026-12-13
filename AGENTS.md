@@ -161,6 +161,7 @@ nix eval --json .#nixosConfigurations.nixos.config.environment.systemPackages \
 - 走代理的消费者：Chrome（`apps/home/chrome.nix`）、Steam 客户端（`apps/nixos/steam.nix` 的 `extraEnv`，只覆盖客户端 TCP；游戏 UDP 靠 TUN）、Docker daemon（`apps/nixos/docker.nix`，注意它只认小写的 `http-proxy`/`https-proxy`，且 `no-proxy` 不能写 `::1`）、Fish 的 `proxy on/off` 函数、`chatgpt-proxy`。
 - 终端不读 KDE 系统代理，需要手动 `proxy on`。
 - **构建期的网络不认终端的代理**：FOD 构建里的 `nix-prefetch-git` 读的是 `nix-daemon` 进程自己的环境变量（`impureEnvVars`），不是调用 `nix` 那个 shell 的。实测在 `proxy on` 之后跑探针 drv，builder 里 `$http_proxy` 仍是空的。所以构建要联网时必须由 `apps/nixos/nix-daemon-proxy.nix` 给 daemon 设代理，而不是在终端开 `proxy on`。症状是 `nix-prefetch-git` 报 `Connection timed out after 300048 milliseconds`（sable 的 cargo 依赖曾因此整链失败）。
+- **客户端侧的 GitHub 配额**：`nix flake update` 解析 `github:` 输入走的是匿名 `api.github.com`，60 次/小时按出口 IP，容易 403。用 `nixgh`（`home/cloudygirl/shell.nix`）从 gh 的 keyring 取 token 塞进 `NIX_CONFIG`，换到 5000 次/小时。
 - 防火墙：`22`（SSH，由 `security.hardening.allowedTCPPorts` 放行）与 `7681`（ttyd 网页终端，写在 `devices/nixos/configuration.nix`）。ttyd 只装了命令，**没有**对应的 systemd 服务，需要时自己跑 `ttyd -p 7681 <命令>`。
 - `services.openssh.settings` 分两处写：`networking.nix` 负责 `PasswordAuthentication`，`security/hardening.nix` 负责其余加固项，两边合并生效。
 

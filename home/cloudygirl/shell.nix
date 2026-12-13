@@ -103,6 +103,21 @@ in
             end
         end
       '';
+
+      # 带 GitHub token 跑 nix：匿名访问 api.github.com 只有 60 次/小时（按出口 IP），
+      # `nix flake update` 解析每个 github: 输入都要查一次 ref 对应 commit，很容易 403：
+      #   error: unable to download 'https://api.github.com/repos/.../commits/HEAD': HTTP error 403
+      # token 从 gh 的 keyring 现取（仓库里不留凭据），NIX_CONFIG 会与
+      # /etc/nix/nix.conf 合并，不覆盖。用法：nixgh flake update / nixgh build ...
+      nixgh = ''
+        set -l tok (command gh auth token 2>/dev/null)
+        if test -n "$tok"
+          set -lx NIX_CONFIG "access-tokens = github.com=$tok"
+        else
+          echo "nixgh: 拿不到 gh token，按匿名（60 次/小时）继续" >&2
+        end
+        command nix $argv
+      '';
     };
   };
 
