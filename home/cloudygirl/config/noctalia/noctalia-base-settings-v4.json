@@ -770,14 +770,14 @@
         ]
     },
     "location": {
-        "address": "Suzhou",
+        "address": "Nanjing",
         "analogClockInCalendar": false,
         "autoLocate": false,
         "auto_locate": false,
         "firstDayOfWeek": -1,
         "hideWeatherCityName": false,
         "hideWeatherTimezone": false,
-        "name": "Suzhou",
+        "name": "Nanjing",
         "showCalendarEvents": true,
         "showCalendarWeather": true,
         "showWeekNumberInCalendar": false,
