@@ -43,6 +43,14 @@
     # 免密的 polkit 规则在 nixos/modules/desktop.nix 的 security.polkit.extraConfig。
     # 没安装 greeter 或 helper 不在 PATH 时这个开关会被忽略。
     settings.shell.greeter_sync.auto_sync = true;
+
+    # 天气 / 日历的位置（南京）。Noctalia 用 location.address 做地理编码，
+    # 只影响天气组件与日历天气；运行时 settings.toml 里的 [location] 会覆盖这里，
+    # 所以两边要一起改。
+    settings.location = {
+      auto_locate = false;
+      address = "Nanjing,CN";
+    };
   };
 
   xdg.configFile = {
