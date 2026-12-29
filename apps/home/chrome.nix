@@ -1,8 +1,8 @@
 { ... }:
 
 let
-  # 端口只在这里定义：apps/clash-proxy-data.nix
-  clash = import ../clash-proxy-data.nix;
+  # 端口只在这里定义：apps/proxy-data.nix
+  proxy = import ../proxy-data.nix;
 in
 {
   # Chrome 除代理外的参数（实验特性 + VA-API 解码）与本模块无关，
@@ -12,8 +12,8 @@ in
     commandLineArgs = [
       "--enable-experimental-web-platform-features"
       "--enable-features=AcceleratedVideoDecodeLinuxGL"
-      # Chrome 固定走 clash 混合代理端口（socks5）
-      "--proxy-server=${clash.socks}"
+      # Chrome 固定走 v2rayN 混合代理端口（socks5）
+      "--proxy-server=${proxy.socks}"
     ];
   };
 }

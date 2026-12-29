@@ -33,7 +33,7 @@ mod_key = "Super"
 autostart = [
   "fcitx5",
   "systemctl --user start polkit-kde-agent.service",
-  "clash-verge",
+  "v2rayN",
   "kitty",
 ]
 
@@ -50,7 +50,7 @@ xwayland_native_resolution = true
 
 [environment]
 QT_QPA_PLATFORM = "wayland"
-# WebKitGTK（clash-verge / Tauri 等）走 DMABUF 渲染器时，在这台 NVIDIA PRIME
+# WebKitGTK/Tauri 应用（当年为 clash-verge 加的）走 DMABUF 渲染器时，在这台 NVIDIA PRIME
 # 机器上会界面卡死（进程已死锁，SIGTERM 都杀不掉，只能 -9）。关掉规避。
 WEBKIT_DISABLE_DMABUF_RENDERER = "1"
 

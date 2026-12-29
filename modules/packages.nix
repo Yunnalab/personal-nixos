@@ -38,7 +38,7 @@ in
     autosub
 
     # ── 梯子 ──
-    # Clash Verge Rev（见 apps/nixos/clash-verge.nix）
+    # v2rayN（见 apps/nixos/v2rayn.nix）
 
     # ── Python ──
     bili-notes-python
@@ -113,7 +113,6 @@ in
     # kazumi 由 apps/nixos/kazumi-fix.nix 安装（wrapper 强制 LC_NUMERIC=C）
 
     # ── AI ──
-    chatgpt
     pi-coding-agent
     mcp-nixos
     github-mcp-server
@@ -129,7 +128,6 @@ in
 
     # ── 工具 ──
     ttyd
-    lunar-client
     wl-clipboard
     cliphist
     goldendict-ng

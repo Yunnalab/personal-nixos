@@ -30,16 +30,16 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 │   └── security/                  default.nix 聚合 aide / audit / hardening
 ├── apps/                          应用设置：软件联网设置 + 上游未修 bug 的本地处理
 │   ├── README.md                  归类规则与本目录清单
-│   ├── clash-proxy-data.nix       纯数据，不是模块；两侧共用的 Clash 端口
+│   ├── proxy-data.nix             纯数据，不是模块；两侧共用的代理端口
 │   ├── nixos/                     default.nix 聚合（configuration.nix 导入它）
-│   │   ├── clash-verge.nix        Clash Verge Rev 本体 + capabilities + 残留清理
-│   │   ├── steam.nix              Steam + 客户端走 Clash 的 extraEnv
+│   │   ├── v2rayn.nix             v2rayN 本体 + TUN 需要的 loose 反向路径过滤
+│   │   ├── steam.nix              Steam + 客户端走代理的 extraEnv
 │   │   ├── docker.nix             Docker 服务 + daemon 代理
 │   │   ├── qq-fix.nix、anki-fix.nix、kazumi-fix.nix
 │   │   └── nixpkgs-overrides.nix  上游未修 bug 的 overlay 修补
 │   └── home/                      default.nix 聚合（home.nix 导入它）
-│       ├── chrome.nix             Chrome 固定走 Clash
-│       └── chatgpt-proxy.nix      ChatGPT 的第二个（代理）启动入口
+│       ├── chrome.nix             Chrome 固定走 v2rayN
+│       └── crychic.nix            Crychic 包装 flake.nix 的 crychic 输入并补代理环境变量
 ├── home/cloudygirl/default.nix    NixOS 与 Home Manager 的接入层
 ├── home/cloudygirl/home.nix       用户配置入口、会话 PATH、会话变量
 │   ├── shell.nix
@@ -61,7 +61,7 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 - 系统侧：`flake.nix` → `devices/nixos/configuration.nix` 的 `imports` → `modules/*.nix` 与 `apps/nixos`（两者各自都有 `default.nix` 聚合；`modules/security/default.nix` 聚合三个子文件）。
 - 用户侧：`flake.nix` → `home/cloudygirl/default.nix`（`home-manager.users.cloudygirl = import ./home.nix`）→ `home/cloudygirl/home.nix` 的 `imports` → `apps/home`。
 
-`flake.lock` 锁定 `nixpkgs`、Home Manager 和 Noctalia 及其依赖。
+`flake.lock` 锁定 `nixpkgs`、Home Manager、Noctalia、Crychic 及其依赖。另外有一个单独钉死的 `nixpkgs-office` 输入（固定 2026-12-09 的 a349d4b），只用来取 `libreoffice-qt`——避免每次主 nixpkgs 升级都从源码重编 LibreOffice；overlay 替换见 `apps/nixos/nixpkgs-overrides.nix`，手动升级要改 `flake.nix` 里的 rev 再 `nix flake lock`。
 
 ## 系统模块索引
 
@@ -88,21 +88,20 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 
 `apps/` 只收两类东西，系统级服务与主机策略不进这个目录：
 
-1. **单个软件的联网设置**（代理客户端本体、某个应用怎么走 Clash）；
+1. **单个软件的联网设置**（代理客户端本体、某个应用怎么走代理）；
 2. **上游还没修的 bug 的本地处理**（`*-fix.nix` wrapper、`nixpkgs.overlays` 修补）。
 
 | 文件 | 职责 |
 | --- | --- |
-| `apps/clash-proxy-data.nix` | 纯数据，不是模块；Clash 主机/端口/URL 的唯一定义处 |
-| `apps/nixos/clash-verge.nix` | Clash Verge Rev（serviceMode + TUN）、内核 capabilities、残留文件清理 |
+| `apps/proxy-data.nix` | 纯数据，不是模块；代理主机/端口/URL 的唯一定义处 |
+| `apps/nixos/v2rayn.nix` | v2rayN 本体（2026-12-17 nixpkgs 删除 clash-verge-rev 后改用它）+ TUN 需要的 loose 反向路径过滤 |
 | `apps/nixos/nix-daemon-proxy.nix` | 给 nix-daemon 进程设 `http(s)_proxy`，让沙箱里的 FOD 构建（`nix-prefetch-git`、cargo vendor）能访问 GitHub；客户端 shell 的环境不生效，见「网络、端口与代理」 |
-| `apps/nixos/steam.nix` | Steam 启用、字体，以及把客户端流量钉到 Clash 的 `extraEnv` |
+| `apps/nixos/steam.nix` | Steam 启用、字体，以及把客户端流量钉到代理的 `extraEnv` |
 | `apps/nixos/docker.nix` | Docker 服务、用户组、daemon 代理与每周 autoPrune |
 | `apps/nixos/qq-fix.nix`、`anki-fix.nix`、`kazumi-fix.nix` | 应用兼容性 wrapper 及安装，见「应用兼容性 wrapper」 |
-| `apps/nixos/nixpkgs-overrides.nix` | 对上游包的最小 overlay 修补（pyopenjtalk-plus 测试、calibre 的 speechd 安装检查），每条都写了原因与回退条件 |
-| `apps/home/chrome.nix` | Chrome 固定走 Clash 混合端口（含视频解码参数） |
-| `apps/home/chatgpt-proxy.nix` | ChatGPT 的第二个（代理）启动入口，见下节 |
-| `apps/home/sable.nix` | Sable（Matrix 客户端，Element 的平替）包装 `flake.nix` 的 `sable` 输入，补 Clash 代理参数，见「Sable」一节 |
+| `apps/nixos/nixpkgs-overrides.nix` | 对上游包的最小 overlay 修补（pyopenjtalk-plus / fastmcp 的测试、calibre 测试串行化、Python doc 的 sphinx 路径、anki 的 uv wheels、`python3Packages` 指回覆写后的 python3、`libreoffice-qt` 钉到 `nixpkgs-office`），每条都写了原因与回退条件 |
+| `apps/home/chrome.nix` | Chrome 固定走 v2rayN 混合端口（含视频解码参数） |
+| `apps/home/crychic.nix` | Crychic（Matrix 客户端，Sable 的替代）包装 `flake.nix` 的 `crychic` 输入，补代理环境变量，见「Crychic」一节 |
 
 `apps/nixos/` 是 NixOS 模块，`apps/home/` 是 Home Manager 模块，两边不能互相导入。
 
@@ -121,10 +120,10 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 
 ## 纯数据文件
 
-`modules/shell-aliases-data.nix` 与 `apps/clash-proxy-data.nix` 都**不是模块**，不要加进任何 `imports`：它们只被 `import` 取属性，NixOS 侧和 Home Manager 侧共用同一份定义。
+`modules/shell-aliases-data.nix` 与 `apps/proxy-data.nix` 都**不是模块**，不要加进任何 `imports`：它们只被 `import` 取属性，NixOS 侧和 Home Manager 侧共用同一份定义。
 
 - 别名、`ll`/`la`/`lt`、eza 自动列目录 hook 的 flag 只在 `shell-aliases-data.nix` 里改。
-- Clash 的主机/端口只在 `clash-proxy-data.nix` 里改（端口要同时和 Clash Verge Rev 面板「设置 → 端口」一致）。它放在 `apps/` 根目录而不是 `apps/nixos/`，因为两侧都 import 它。当前消费方：`apps/nixos/steam.nix`、`apps/nixos/docker.nix`、`apps/home/chrome.nix`、`apps/home/chatgpt-proxy.nix`、`home/cloudygirl/shell.nix`。
+- 代理的主机/端口只在 `proxy-data.nix` 里改（端口要同时和 v2rayN 面板「设置 → 参数设置 → v2rayN 设置 → 本地监听端口」一致，默认 10808 的 mixed 入站）。它放在 `apps/` 根目录而不是 `apps/nixos/`，因为两侧都 import 它。当前消费方：`apps/nixos/steam.nix`、`apps/nixos/docker.nix`、`apps/nixos/nix-daemon-proxy.nix`、`apps/home/chrome.nix`、`apps/home/crychic.nix`、`home/cloudygirl/shell.nix`。
 
 ## 放在哪里
 
@@ -157,8 +156,8 @@ nix eval --json .#nixosConfigurations.nixos.config.environment.systemPackages \
 
 ## 网络、端口与代理
 
-- Clash Verge Rev 跑在 serviceMode + TUN 模式，本地混合端口 `7897`（HTTP 与 SOCKS5 共用），定义在 `apps/clash-proxy-data.nix`。
-- 走代理的消费者：Chrome（`apps/home/chrome.nix`）、Steam 客户端（`apps/nixos/steam.nix` 的 `extraEnv`，只覆盖客户端 TCP；游戏 UDP 靠 TUN）、Docker daemon（`apps/nixos/docker.nix`，注意它只认小写的 `http-proxy`/`https-proxy`，且 `no-proxy` 不能写 `::1`）、Fish 的 `proxy on/off` 函数、`chatgpt-proxy`。
+- 代理客户端是 **v2rayN**（`pkgs.v2rayn`，2026-12-27 从 Clash Verge Rev 换过来：nixpkgs 在 2026-12-17 以无人维护为由删掉了 `clash-verge-rev` 和 `programs.clash-verge` 模块）。本地 mixed 入站端口 `10808`（HTTP 与 SOCKS5 共用），定义在 `apps/proxy-data.nix`。订阅、内核（`~/.local/share/v2rayN/bin`，GUI 的「检查更新」下载）、端口和 TUN 开关都在 GUI 里管理，仓库里不声明；Linux 下 TUN 要先在 v2rayN 里填 sudo 密码（它用 `sudo -S` 跑核心）。
+- 走代理的消费者：Chrome（`apps/home/chrome.nix`）、Steam 客户端（`apps/nixos/steam.nix` 的 `extraEnv`，只覆盖客户端 TCP；游戏 UDP 靠 TUN）、Docker daemon（`apps/nixos/docker.nix`，注意它只认小写的 `http-proxy`/`https-proxy`，且 `no-proxy` 不能写 `::1`）、Fish 的 `proxy on/off` 函数。
 - 终端不读 KDE 系统代理，需要手动 `proxy on`。
 - **构建期的网络不认终端的代理**：FOD 构建里的 `nix-prefetch-git` 读的是 `nix-daemon` 进程自己的环境变量（`impureEnvVars`），不是调用 `nix` 那个 shell 的。实测在 `proxy on` 之后跑探针 drv，builder 里 `$http_proxy` 仍是空的。所以构建要联网时必须由 `apps/nixos/nix-daemon-proxy.nix` 给 daemon 设代理，而不是在终端开 `proxy on`。症状是 `nix-prefetch-git` 报 `Connection timed out after 300048 milliseconds`（sable 的 cargo 依赖曾因此整链失败）。
 - **客户端侧的 GitHub 配额**：`nix flake update` 解析 `github:` 输入走的是匿名 `api.github.com`，60 次/小时按出口 IP，容易 403。用 `nixgh`（`home/cloudygirl/shell.nix`）从 gh 的 keyring 取 token 塞进 `NIX_CONFIG`，换到 5000 次/小时。
@@ -177,7 +176,7 @@ nix eval --json .#nixosConfigurations.nixos.config.environment.systemPackages \
 
 ## 已移除的组件（勿回加）
 
-以下是 2026-10-31 按“长期未使用”清理掉的，不要因为看到旧文档或旧缓存就重新引入（`chatgpt` 当时也在表内，2026-11-04 已重新安装，见下节「ChatGPT 的两个启动入口」）：
+以下是按“长期未使用”或明确要求清理掉的，不要因为看到旧文档或旧缓存就重新引入：
 
 | 组件 | 原因 |
 | --- | --- |
@@ -187,61 +186,39 @@ nix eval --json .#nixosConfigurations.nixos.config.environment.systemPackages \
 | `elisa`、`qalculate-qt`、`bitwarden-cli` | 从未启动或 3.5 个月未用 |
 | `assets/login-bg.jpg` | SDDM 时代的登录背景，改用 greetd + noctalia-greeter 后无引用 |
 | `sioyek` + `modules/sioyek-fix.nix`（2026-11-01） | 本机 PRIME offload + NVIDIA 环境下 Qt6/QtQuick 的 GL 上下文反复创建失败（`QOpenGLWidget: Failed to create context` / `QEGLPlatformContext: Failed to create context: 3009`），窗口能创建但从不提交缓冲区；xcb/wayland 两种后端只能交替幸存，无法长期保持。PDF 默认改为 Okular（`kdePackages.okular`），次选 calibre-ebook-viewer |
-| `element-desktop` + `apps/home/element.nix`（2026-12-03） | 由 **Sable** 取代（见「Sable」一节）。Element 在本机要两个补丁才能用：Electron `safeStorage` 按 `XDG_CURRENT_DESKTOP` 猜后端导致「System unsupported」白屏（要 `--password-store=gnome-libsecret`），以及 matrix.org 直连不通（要 `--proxy-server`）。Sable 的 E2EE 状态在 WASM/IndexedDB 里、不走 safeStorage，所以只剩代理这一个 wrapper。原理留档：safeStorage 只认 `*KDE*`→kwallet / `*GNOME*`→gnome-libsecret，其余退化 `basic_text`；**不要**为此改全局 `XDG_CURRENT_DESKTOP=GNOME`，也别点「Use weaker encryption」 |
+| `clash-verge-rev` + `programs.clash-verge`（2026-12-17） | nixpkgs 以 unmaintained 为由整包删除（`programs.clash-verge` 变成 `mkRemovedOptionModule`，`pkgs.clash-verge-rev` 变成 throw）。代理客户端改用同在 nixpkgs 的 `v2rayn`（见「网络、端口与代理」） |
+| `chatgpt` + `apps/home/chatgpt-proxy.nix`（2026-12-27） | 用户要求删除；连同 `~/.config/Codex`、`~/.local/state/openai-codex`、`~/.cache/chatgpt` 一起清掉。`~/.codex` 与 npm 全局的 `codex` CLI 保留（属于独立的 Codex CLI） |
+| `sable` + `apps/home/sable.nix`（2026-12-28） | 用户要求删除，换用 **Crychic**（见「Crychic」一节）；连同 `~/.config/moe.sable.client.electron`、`~/.local/share/moe.sable.client*`、`~/.cache/tg2sable` 一起清掉。它的 cargo vendor hash 在 2026-12-28 的 sable 更新里也挂了 |
+| `element-desktop` + `apps/home/element.nix`（2026-12-03） | 由 **Sable** 取代（2026-12-28 又由 Crychic 取代，见上）；Element 在本机要两个补丁才能用：Electron `safeStorage` 按 `XDG_CURRENT_DESKTOP` 猜后端导致「System unsupported」白屏（要 `--password-store=gnome-libsecret`），以及 matrix.org 直连不通（要 `--proxy-server`）。Sable 的 E2EE 状态在 WASM/IndexedDB 里、不走 safeStorage，所以只剩代理这一个 wrapper。原理留档：safeStorage 只认 `*KDE*`→kwallet / `*GNOME*`→gnome-libsecret，其余退化 `basic_text`；**不要**为此改全局 `XDG_CURRENT_DESKTOP=GNOME`，也别点「Use weaker encryption」 |
 
 NixOS 模块与 Home Manager 模块使用不同的选项空间，不要互相直接导入。外部 flake 输入通过 `home/cloudygirl/default.nix` 的 `home-manager.extraSpecialArgs` 传给用户模块，避免依赖外层函数的隐式作用域。
 
-## ChatGPT 的两个启动入口（2026-11-04）
+## Crychic：Matrix 客户端（2026-12-28）
 
-`chatgpt` 本体装在 `modules/packages.nix`，由 `apps/home/chatgpt-proxy.nix` 额外提供一个**独立**的代理入口，两个条目在应用面板并存：
+[Crychic](https://github.com/crychic-dev/crychic) 是 Go + GTK4 的 Matrix 客户端，
+2026-12-28 起替代 Sable（Sable 已删，见「已移除的组件」）。v0.1.0 是它的第一个稳定版。
 
-| 面板条目 | 来源 | 网络 |
-| --- | --- | --- |
-| `ChatGPT` | 包自带 `chatgpt.desktop` | 直连 |
-| `ChatGPT（Clash 代理）` | `xdg.desktopEntries."chatgpt-proxy"` → `~/.local/share/applications/chatgpt-proxy.desktop` | `127.0.0.1:7897` |
-
-旧的 `apps.nix` `chatgptProxy` wrapper 用同名 `chatgpt` 命令**遮蔽**系统命令，导致所有入口（含 MIME 关联、终端调用）都强制走代理，已不再使用。现在直连路径保持原样，代理只由新条目显式选择。
-
-两个必须知道的实现约束，改这个模块前先看：
-
-1. **单实例锁**：ChatGPT 是 Electron 单实例应用（`requestSingleInstanceLock`），已有实例在跑时新进程只把旧窗口唤到前台就退出，`--proxy-server` 不会生效。所以 `chatgpt-proxy` 先判断旧实例是否走代理，没走就 `systemctl --user stop` 对应 scope + `pkill`，等锁释放后再带代理启动。
-2. **environ 会被清零**：ChatGPT 起来后把自身 `/proc/<pid>/environ` 全部写成 NUL，**不能**用环境变量判断“是否已走代理”。改为读主进程 cmdline（主进程 = cmdline 不含 `--type=` 的那个）里有没有 `--proxy-server=http://127.0.0.1:7897`。
-
-代理入口刻意不声明 `MimeType`，否则会和 `chatgpt.desktop` 抢 `mime.nix` 里的 http/https/codex 默认处理程序。
-
-## Sable：Element 的平替（2026-12-03）
-
-[Sable](https://sable.moe/) 是 Matrix 客户端，Web 端用 matrix-rust-sdk 编译成 WASM（不是
-matrix-js-sdk + Electron 主进程），桌面端是 Electron 45 外壳套那份 web 构建。装它就是为了
-摆脱 Element 在本机的两组补丁。
-
-来源是**上游自带的打包 flake**，不是 nixpkgs：
+来源是**上游自带的打包 flake**，不是 nixpkgs；flake.nix 固定 tag：
 
 ```nix
-# flake.nix，刻意不写 follows，理由见文件内注释
-sable.url = "git+https://git.sable.moe/SableClient/sable-next?ref=main";
+crychic.url = "github:crychic-dev/crychic/v0.1.0";
 ```
 
-它输出 `sable`（静态 web 构建，`conf` 参数可覆盖 `config.json`）、`sable-unwrapped`、
-`sable-desktop`、`sable-wasm-bindgen-cli`。本仓库装 `sable-desktop`，由
-`apps/home/sable.nix` 从 `specialArgs` 拿到输入再包一层。
+它输出 `crychic` / `crychic-unwrapped` 和 `overlays.default`。本仓库装
+`crychic.packages.${system}.crychic`，由 `apps/home/crychic.nix` 从 `specialArgs`
+拿到输入再套一层 wrapper。升级用 `nix flake update crychic`。
 
-三条约束，改之前先看：
+两件要知道的事：
 
-1. **不能 `inputs.nixpkgs.follows = "nixpkgs"`**：上游包装要用 `pnpm_12` / `electron_45`，
-   本机锁定的 nixpkgs 里还没有这两个属性（`nodejs_26` 有、`pnpm_10`/`electron_44` 才对），
-   跟随会让整个 flake 求值直接失败。它自带 nixpkgs 输入，`flake.lock` 里是独立节点
-   `sable/nixpkgs`，升级只动那一个节点。
-2. **不需要 `--password-store=gnome-libsecret`**：Element 的白屏是 Electron `safeStorage`
-   按 `XDG_CURRENT_DESKTOP` 猜后端导致的；Sable 的 E2EE 密钥和加密状态在 WASM 存储
-   （IndexedDB）里，根本不碰 `safeStorage`。别再照搬 element.nix 那套。
-3. **代理必须显式给**：Chromium/Electron 网络栈不读 `http_proxy`/`all_proxy`，只有
-   `--proxy-server` 生效；本机 matrix.org 直连不通（症状与 Element 相同：
-   `Invalid /versions response`）。TUN 开了也照样要这个 flag（Element/Chrome 都是这么处理的）。
-   代价是 WebRTC 通话也走代理；只要通话就删掉 `sable.nix` 里两行 `--add-flags`。
-
-包本身的 meta：`mainProgram = sable`，desktop 条目 `moe.sable.client.desktop`。
-上游发布还有 `-web.tar.gz`（自托管用）和 nightly 通道，本仓库都还没接。
+1. **代理走环境变量**：Crychic 的 `internal/netproxy` 在默认的「系统」代理模式下
+   优先读 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY`，桌面会话里没有这些
+   变量，所以 `crychic.nix` 用 makeWrapper 固定注入 `apps/proxy-data.nix` 的 10808
+   mixed 端口（与 Chrome/Steam 的钉代理策略一致）。要直连就在应用设置里切「关闭」或删
+   wrapper 里的 `--set`。它跑在 GTK4/WebKit 之外（nsgo，CGO 关掉、运行时 dlopen
+   gtk4/libadwaita/gst 等，上游 wrapper 已补好 `LD_LIBRARY_PATH` / `XDG_DATA_DIRS` /
+   `GIO_EXTRA_MODULES`）。
+2. **二进制缓存**：上游 flake 的 `nixConfig` 在别人的 flake 里不生效，所以
+   `modules/nix-settings.nix` 里加了 `https://crychic.cachix.org` 和对应公钥。
 
 ## 桌面合成器：niri 与 Umbriel 并存（2026-11-26）
 

@@ -6,7 +6,7 @@
 spawn-at-startup "fcitx5"
 spawn-at-startup "systemctl" "--user" "import-environment" "DISPLAY" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE" "NIRI_SOCKET"
 spawn-at-startup "systemctl" "--user" "start" "polkit-kde-agent.service"
-spawn-at-startup "clash-verge"
+spawn-at-startup "v2rayN"
 spawn-at-startup "kitty"
 // noctalia 由 noctalia.service 启动，避免两边重复启动、抢单例（曾导致该服务 start-limit-hit 失败）
 
@@ -16,7 +16,7 @@ screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
 environment {
     QT_QPA_PLATFORM "wayland"
-    // WebKitGTK( clash-verge / Tauri 等 ) 走 DMABUF 渲染器时，在这台 NVIDIA PRIME 机器上
+    // WebKitGTK/Tauri 应用（当年为 clash-verge 加的） 走 DMABUF 渲染器时，在这台 NVIDIA PRIME 机器上
     // 会出现界面卡死（进程已死锁，SIGTERM 都杀不掉，只能 -9）。关掉 DMABUF 渲染器规避。
     WEBKIT_DISABLE_DMABUF_RENDERER "1"
 }

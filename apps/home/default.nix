@@ -5,7 +5,6 @@
 {
   imports = [
     ./chrome.nix
-    ./chatgpt-proxy.nix
-    ./sable.nix
+    ./crychic.nix
   ];
 }

@@ -1,8 +1,8 @@
 { pkgs, ... }:
 
 let
-  # 端口只在这里定义：apps/clash-proxy-data.nix
-  clash = import ../clash-proxy-data.nix;
+  # 端口只在这里定义：apps/proxy-data.nix
+  proxy = import ../proxy-data.nix;
 in
 {
   programs.steam = {
@@ -13,15 +13,15 @@ in
     ];
 
     # Steam 客户端（登录、商店、创意工坊、游戏下载）读 *_proxy 环境变量，
-    # 用 extraEnv 注入到 bubblewrap 包装脚本里，让客户端流量固定走 clash。
+    # 用 extraEnv 注入到 bubblewrap 包装脚本里，让客户端流量固定走 v2rayN。
     # 注意：HTTP 代理只覆盖客户端的 TCP 流量；游戏本体与联机的 UDP
-    # 不受 *_proxy 影响，需要 clash 的 TUN 模式兜底（见 apps/nixos/clash-verge.nix）。
+    # 不受 *_proxy 影响，需要 v2rayN 的 TUN 模式兜底（见 apps/nixos/v2rayn.nix）。
     package = pkgs.steam.override {
       extraEnv = {
-        http_proxy = clash.http;
-        https_proxy = clash.http;
-        all_proxy = clash.socks;
-        no_proxy = clash.noProxy;
+        http_proxy = proxy.http;
+        https_proxy = proxy.http;
+        all_proxy = proxy.socks;
+        no_proxy = proxy.noProxy;
       };
     };
   };

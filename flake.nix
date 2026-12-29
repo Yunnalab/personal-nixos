@@ -14,18 +14,23 @@
       url = "github:noctalia-dev/noctalia/cachix";
     };
 
-    # Sable：Matrix 客户端（Element 的平替），上游自带打包 flake，见
-    # apps/home/sable.nix。刻意不写 inputs.nixpkgs.follows：它的包要用
-    # pnpm_12 / electron_45，本机锁定的 nixpkgs 里还没有这两个属性，
-    # 跟随会让求值直接失败。它自带 nixpkgs 输入，各版本互不影响。
-    sable.url = "git+https://git.sable.moe/SableClient/sable-next?ref=main";
+    # Crychic：Matrix 客户端（v0.1.0 起替代 Sable），上游自带打包 flake 与
+    # cachix 缓存，见 apps/home/crychic.nix。固定在 v0.1.0 tag；
+    # 升级用 `nix flake update crychic`。不写 follows：它有自己的 nixpkgs 输入。
+    crychic.url = "github:crychic-dev/crychic/v0.1.0";
+
+    # LibreOffice 固定版本：不跟主 nixpkgs 更新（每次升级都从源码重编 LibreOffice
+    # 要几十分钟）。钉在 2026-12-09 的 a349d4b，当前系统里的 libreoffice-qt 就是它；
+    # 用 overlay 替换 pkgs.libreoffice-qt，详见 apps/nixos/nixpkgs-overrides.nix。
+    # 要升级时把这里的 rev 换成新 commit 再 `nix flake lock`。
+    nixpkgs-office.url = "github:NixOS/nixpkgs/a349d4b3ce421fa2a68b233bf13609665ebf0884";
   };
 
-  outputs = { self, nixpkgs, home-manager, noctalia, sable, ... }:
+  outputs = { self, nixpkgs, home-manager, noctalia, crychic, nixpkgs-office, ... }:
     {
       nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        specialArgs = { inherit noctalia sable; };
+        specialArgs = { inherit noctalia crychic nixpkgs-office; };
         modules = [
           home-manager.nixosModules.home-manager
           ./devices/nixos/configuration.nix

@@ -4,8 +4,8 @@ let
   # 别名与 eza 参数都取自 modules/shell-aliases-data.nix（与系统 shell 共享的纯数据）。
   # 不要在本模块里再手写 eza 的 flag。
   shellData = import ../../modules/shell-aliases-data.nix;
-  # clash 端口同理，取自 apps/clash-proxy-data.nix。
-  clash = import ../../apps/clash-proxy-data.nix;
+  # 代理端口同理，取自 apps/proxy-data.nix。
+  proxy = import ../../apps/proxy-data.nix;
 in
 {
   programs.fish = {
@@ -86,10 +86,10 @@ in
       proxy = ''
         switch "$argv[1]"
           case on
-            set -gx http_proxy ${clash.http}
-            set -gx https_proxy ${clash.http}
-            set -gx all_proxy ${clash.socks}
-            echo "终端代理已开启 (${clash.host}:${toString clash.port})"
+            set -gx http_proxy ${proxy.http}
+            set -gx https_proxy ${proxy.http}
+            set -gx all_proxy ${proxy.socks}
+            echo "终端代理已开启 (${proxy.host}:${toString proxy.port})"
           case off
             set -e http_proxy
             set -e https_proxy

@@ -6,10 +6,10 @@
 #   1. 单个软件的联网设置（代理客户端本体、Steam、Docker daemon）；
 #   2. 上游还没修的 bug 的本地处理（wrapper、nixpkgs overlay 修补）。
 #
-# ../clash-proxy-data.nix 是纯数据，不是模块，不能出现在这个 imports 里。
+# ../proxy-data.nix 是纯数据，不是模块，不能出现在这个 imports 里。
 {
   imports = [
-    ./clash-verge.nix
+    ./v2rayn.nix
     ./nix-daemon-proxy.nix
     ./steam.nix
     ./docker.nix
