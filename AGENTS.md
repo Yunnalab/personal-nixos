@@ -39,7 +39,8 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 │   │   └── nixpkgs-overrides.nix  上游未修 bug 的 overlay 修补
 │   └── home/                      default.nix 聚合（home.nix 导入它）
 │       ├── chrome.nix             Chrome 固定走 v2rayN
-│       └── crychic.nix            Crychic 包装 flake.nix 的 crychic 输入并补代理环境变量
+│       ├── crychic.nix            Crychic 包装 flake.nix 的 crychic 输入并补代理环境变量
+│       └── headlines.nix          Headlines 补 libcurl 的代理环境变量
 ├── home/cloudygirl/default.nix    NixOS 与 Home Manager 的接入层
 ├── home/cloudygirl/home.nix       用户配置入口、会话 PATH、会话变量
 │   ├── shell.nix
@@ -102,6 +103,7 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 | `apps/nixos/nixpkgs-overrides.nix` | 对上游包的最小 overlay 修补（pyopenjtalk-plus / fastmcp 的测试、calibre 测试串行化、Python doc 的 sphinx 路径、anki 的 uv wheels、`python3Packages` 指回覆写后的 python3、`libreoffice-qt` 钉到 `nixpkgs-office`），每条都写了原因与回退条件 |
 | `apps/home/chrome.nix` | Chrome 固定走 v2rayN 混合端口（含视频解码参数） |
 | `apps/home/crychic.nix` | Crychic（Matrix 客户端，Sable 的替代）包装 `flake.nix` 的 `crychic` 输入，补代理环境变量，见「Crychic」一节 |
+| `apps/home/headlines.nix` | Headlines（Reddit 客户端）用 makeWrapper 补 libcurl 的 `http(s)_proxy` 环境变量，固定走 v2rayN |
 
 `apps/nixos/` 是 NixOS 模块，`apps/home/` 是 Home Manager 模块，两边不能互相导入。
 
@@ -123,7 +125,7 @@ flake.nix                          输入版本与系统组装（nixpkgs / home-
 `modules/shell-aliases-data.nix` 与 `apps/proxy-data.nix` 都**不是模块**，不要加进任何 `imports`：它们只被 `import` 取属性，NixOS 侧和 Home Manager 侧共用同一份定义。
 
 - 别名、`ll`/`la`/`lt`、eza 自动列目录 hook 的 flag 只在 `shell-aliases-data.nix` 里改。
-- 代理的主机/端口只在 `proxy-data.nix` 里改（端口要同时和 v2rayN 面板「设置 → 参数设置 → v2rayN 设置 → 本地监听端口」一致，默认 10808 的 mixed 入站）。它放在 `apps/` 根目录而不是 `apps/nixos/`，因为两侧都 import 它。当前消费方：`apps/nixos/steam.nix`、`apps/nixos/docker.nix`、`apps/nixos/nix-daemon-proxy.nix`、`apps/home/chrome.nix`、`apps/home/crychic.nix`、`home/cloudygirl/shell.nix`。
+- 代理的主机/端口只在 `proxy-data.nix` 里改（端口要同时和 v2rayN 面板「设置 → 参数设置 → v2rayN 设置 → 本地监听端口」一致，默认 10808 的 mixed 入站）。它放在 `apps/` 根目录而不是 `apps/nixos/`，因为两侧都 import 它。当前消费方：`apps/nixos/steam.nix`、`apps/nixos/docker.nix`、`apps/nixos/nix-daemon-proxy.nix`、`apps/home/chrome.nix`、`apps/home/crychic.nix`、`apps/home/headlines.nix`、`home/cloudygirl/shell.nix`。
 
 ## 放在哪里
 
@@ -157,7 +159,7 @@ nix eval --json .#nixosConfigurations.nixos.config.environment.systemPackages \
 ## 网络、端口与代理
 
 - 代理客户端是 **v2rayN**（`pkgs.v2rayn`，2026-12-27 从 Clash Verge Rev 换过来：nixpkgs 在 2026-12-17 以无人维护为由删掉了 `clash-verge-rev` 和 `programs.clash-verge` 模块）。本地 mixed 入站端口 `10808`（HTTP 与 SOCKS5 共用），定义在 `apps/proxy-data.nix`。订阅、内核（`~/.local/share/v2rayN/bin`，GUI 的「检查更新」下载）、端口和 TUN 开关都在 GUI 里管理，仓库里不声明；Linux 下 TUN 要先在 v2rayN 里填 sudo 密码（它用 `sudo -S` 跑核心）。
-- 走代理的消费者：Chrome（`apps/home/chrome.nix`）、Steam 客户端（`apps/nixos/steam.nix` 的 `extraEnv`，只覆盖客户端 TCP；游戏 UDP 靠 TUN）、Docker daemon（`apps/nixos/docker.nix`，注意它只认小写的 `http-proxy`/`https-proxy`，且 `no-proxy` 不能写 `::1`）、Fish 的 `proxy on/off` 函数。
+- 走代理的消费者：Chrome（`apps/home/chrome.nix`）、Crychic 和 Headlines（`apps/home/*.nix` 注入 `http(s)_proxy` 环境变量）、Steam 客户端（`apps/nixos/steam.nix` 的 `extraEnv`，只覆盖客户端 TCP；游戏 UDP 靠 TUN）、Docker daemon（`apps/nixos/docker.nix`，注意它只认小写的 `http-proxy`/`https-proxy`，且 `no-proxy` 不能写 `::1`）、Fish 的 `proxy on/off` 函数。
 - 终端不读 KDE 系统代理，需要手动 `proxy on`。
 - **构建期的网络不认终端的代理**：FOD 构建里的 `nix-prefetch-git` 读的是 `nix-daemon` 进程自己的环境变量（`impureEnvVars`），不是调用 `nix` 那个 shell 的。实测在 `proxy on` 之后跑探针 drv，builder 里 `$http_proxy` 仍是空的。所以构建要联网时必须由 `apps/nixos/nix-daemon-proxy.nix` 给 daemon 设代理，而不是在终端开 `proxy on`。症状是 `nix-prefetch-git` 报 `Connection timed out after 300048 milliseconds`（sable 的 cargo 依赖曾因此整链失败）。
 - **客户端侧的 GitHub 配额**：`nix flake update` 解析 `github:` 输入走的是匿名 `api.github.com`，60 次/小时按出口 IP，容易 403。用 `nixgh`（`home/cloudygirl/shell.nix`）从 gh 的 keyring 取 token 塞进 `NIX_CONFIG`，换到 5000 次/小时。

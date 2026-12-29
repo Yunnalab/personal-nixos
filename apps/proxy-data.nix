@@ -7,6 +7,7 @@
 #   apps/nixos/nix-daemon-proxy.nix       nix-daemon 的 http(s)_proxy
 #   apps/home/chrome.nix                  Chrome 的 --proxy-server
 #   apps/home/crychic.nix                 Crychic 的 HTTP(S)_PROXY 环境变量
+#   apps/home/headlines.nix               Headlines 的 HTTP(S)_PROXY 环境变量
 #   home/cloudygirl/shell.nix             Fish 的 proxy 函数
 #
 # 放在 apps/ 根目录而不是 apps/nixos/：NixOS 侧和 Home Manager 侧都用它。

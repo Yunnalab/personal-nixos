@@ -6,5 +6,6 @@
   imports = [
     ./chrome.nix
     ./crychic.nix
+    ./headlines.nix
   ];
 }

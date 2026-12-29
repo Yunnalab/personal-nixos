@@ -29,7 +29,8 @@ apps/
 │   └── nixpkgs-overrides.nix 对上游 nixpkgs 包的最小 overlay 修补
 └── home/default.nix         Home Manager 侧入口（home/cloudygirl/home.nix 导入它）
     ├── chrome.nix           Chrome：固定走 v2rayN 混合端口
-    └── crychic.nix          Crychic：补 HTTP(S)_PROXY 环境变量走 v2rayN
+    ├── crychic.nix          Crychic：补 HTTP(S)_PROXY 环境变量走 v2rayN
+    └── headlines.nix        Headlines：补 HTTP(S)_PROXY 环境变量走 v2rayN
 ```
 
 `nixos/` 与 `home/` 的选项空间不同，互相不能导入（NixOS 模块用 `virtualisation.*`
